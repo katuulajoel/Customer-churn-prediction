@@ -10,12 +10,9 @@ class TestIntegration:
 
     def test_training_pipeline(self):
         """Test the complete training pipeline."""
-        print("Loading data...")
         # Load and prepare data
         X, y = load_data()
-        print("Data loaded.")
         X_norm = normalize_features(X)
-        print("Data normalized.")
 
         splits = split_data(X_norm, y, train_ratio=0.7, val_ratio=0.15)
         X_train, y_train, X_val, y_val, X_test, y_test = splits

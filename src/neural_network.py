@@ -26,70 +26,111 @@ class NeuralNetwork:
             self.weights.append(w)
             self.biases.append(b)
 
-    def relu(self, x: np.ndarray) -> np.ndarray:
-        """Apply ReLU elementwise."""
-        # TODO: Implement ReLU activation: return max(0, x)
-        # Hint: Use np.maximum(0, x) for element-wise maximum
-        pass
+    @staticmethod
+    def relu(x: np.ndarray) -> np.ndarray:
+        """ReLU activation function."""
+        return np.maximum(0, x)
 
-    def relu_derivative(self, x: np.ndarray) -> np.ndarray:
-        """Returns derivative of ReLU for input x."""
-        # TODO: Implement ReLU derivative: 1 if x > 0, else 0
-        # Hint: Use (x > 0).astype(float) to convert boolean to float
-        pass
+    @staticmethod
+    def relu_derivative(x: np.ndarray) -> np.ndarray:
+        """Derivative of ReLU function."""
+        return (x > 0).astype(float)
 
-    def sigmoid(self, x: np.ndarray) -> np.ndarray:
-        """Sigmoid activation: 1 / (1 + exp(-x))"""
-        # TODO: Implement sigmoid: 1 / (1 + exp(-x))
-        # Hint: Use np.clip(x, -500, 500) to prevent overflow, then 1 / (1 + np.exp(-x_clipped))
-        pass
+    @staticmethod
+    def sigmoid(x: np.ndarray) -> np.ndarray:
+        """Sigmoid activation function."""
+        x_clipped = np.clip(x, -500, 500)
+        return 1 / (1 + np.exp(-x_clipped))
 
-    def sigmoid_derivative(self, x: np.ndarray) -> np.ndarray:
-        """Returns derivative of sigmoid for input x."""
-        # TODO: Implement sigmoid derivative: sigmoid(x) * (1 - sigmoid(x))
-        # Hint: Call self.sigmoid(x) first, then multiply by (1 - sigmoid_result)
-        pass
+    @staticmethod
+    def sigmoid_derivative(x: np.ndarray) -> np.ndarray:
+        """Derivative of sigmoid function."""
+        s = NeuralNetwork.sigmoid(x)
+        return s * (1 - s)
 
     def forward(self, X: np.ndarray) -> Tuple[np.ndarray, List[np.ndarray], List[np.ndarray]]:
         """Forward pass: returns (output, [activations], [pre_activations])."""
-        # TODO: Implement forward propagation
-        # 1. Initialize activations list with input X
-        # 2. For each layer: z = activations[-1] @ weights[i] + biases[i]
-        # 3. Apply ReLU for hidden layers, sigmoid for output layer
-        # 4. Store both pre-activations (z) and activations (after activation function)
-        # 5. Return final output, all activations, all pre-activations
-        pass
+        activations = [X]
+        pre_activations = []
+        
+        current_input = X
+        
+        # Forward through hidden layers (use ReLU)
+        for i in range(self.num_layers - 2):
+            z = current_input @ self.weights[i] + self.biases[i]
+            pre_activations.append(z)
+            current_input = self.relu(z)
+            activations.append(current_input)
+        
+        # Output layer (use sigmoid)
+        z = current_input @ self.weights[-1] + self.biases[-1]
+        pre_activations.append(z)
+        output = self.sigmoid(z)
+        activations.append(output)
+        
+        return output, activations, pre_activations
 
     def backward(self, X: np.ndarray, y: np.ndarray, activations: List[np.ndarray], pre_activations: List[np.ndarray]) -> Tuple[List[np.ndarray], List[np.ndarray]]:
         """Backward pass: compute and return gradients."""
-        # TODO: Implement backpropagation using chain rule
-        # 1. Start with output layer: dz = output - y_true (for binary cross-entropy)
-        # 2. Compute weight gradients: dW = activations[i-1].T @ dz / batch_size
-        # 3. Compute bias gradients: db = mean(dz, axis=0)
-        # 4. For hidden layers: da = dz @ weights[i].T, then dz = da * relu_derivative
-        # 5. Return lists of weight_gradients and bias_gradients
-        pass
+        weight_gradients = []
+        bias_gradients = []
+        
+        batch_size = X.shape[0]
+        y_reshaped = y.reshape(-1, 1)
+        
+        # Output layer gradient (binary cross-entropy + sigmoid)
+        output = activations[-1]
+        dz = output - y_reshaped
+        
+        # Compute gradients for output layer
+        dw = activations[-2].T @ dz / batch_size
+        db = np.mean(dz, axis=0, keepdims=True)
+        weight_gradients.append(dw)
+        bias_gradients.append(db)
+        
+        # Backpropagate through hidden layers
+        for i in range(self.num_layers - 2, 0, -1):
+            dz = dz @ self.weights[i].T
+            dz = dz * self.relu_derivative(pre_activations[i-1])
+            
+            dw = activations[i-1].T @ dz / batch_size
+            db = np.mean(dz, axis=0, keepdims=True)
+            
+            weight_gradients.append(dw)
+            bias_gradients.append(db)
+        
+        # Reverse lists to match layer order
+        weight_gradients = weight_gradients[::-1]
+        bias_gradients = bias_gradients[::-1]
+        
+        return weight_gradients, bias_gradients
 
     def update_weights(self, weight_gradients: List[np.ndarray], bias_gradients: List[np.ndarray]) -> None:
         """Update model weights using gradients."""
-        # TODO: Implement gradient descent weight update
-        # For each layer i: weights[i] -= learning_rate * weight_gradients[i]
-        #                  biases[i] -= learning_rate * bias_gradients[i]
-        pass
+        for i in range(len(self.weights)):
+            self.weights[i] -= self.learning_rate * weight_gradients[i]
+            self.biases[i] -= self.learning_rate * bias_gradients[i]
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Predict binary classes for input.
         Returns: np.ndarray of shape (N,), values 0 or 1.
         """
-        # TODO: Implement prediction
-        # 1. Run forward pass to get output probabilities
-        # 2. Convert probabilities to binary predictions: (output > 0.5).astype(int)
-        # 3. Return flattened array of shape (N,)
-        pass
+        output, _, _ = self.forward(X)
+        predictions = (output > 0.5).astype(int)
+        return predictions.flatten()
 
     def compute_loss(self, y_pred: np.ndarray, y_true: np.ndarray) -> float:
         """Compute binary cross-entropy loss."""
-        # TODO: Implement binary cross-entropy loss
-        # Formula: -mean(y_true * log(y_pred) + (1 - y_true) * log(1 - y_pred))
-        # Hint: Use epsilon=1e-15 and np.clip(y_pred, epsilon, 1-epsilon) to avoid log(0)
-        pass
+        epsilon = 1e-15
+
+        # Flatten both arrays to ensure consistent shapes
+        y_pred_flat = y_pred.flatten()
+        y_true_flat = y_true.flatten()
+
+        # Clip predictions to prevent log(0)
+        y_pred_clipped = np.clip(y_pred_flat, epsilon, 1 - epsilon)
+
+        # Calculate binary cross-entropy
+        bce = - (y_true_flat * np.log(y_pred_clipped) +
+                (1 - y_true_flat) * np.log(1 - y_pred_clipped))
+        return float(np.mean(bce))
